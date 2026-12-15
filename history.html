@@ -1,0 +1,52 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>OpsPilot | Seller analysis</title>
+<style>
+body{margin:0;background:#f3f6f7;color:#143641;font:15px/1.5 system-ui}header{background:#10303b;padding:17px 5%;color:white;font-size:20px;font-weight:bold}a{float:right;color:#aff2da;font-size:14px}main{max-width:1100px;margin:auto;padding:25px 4%}h1,h2{margin:0 0 12px;line-height:1.25}h2{font-size:19px}p,small{color:#476677}section,article{background:white;border:1px solid #dbe5e8;border-radius:14px;padding:19px;overflow:auto;margin:12px 0}#cards,form{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px}b{display:block;font-size:23px}article:first-child{background:#d7f6e9}select{width:100%;font:inherit;padding:10px;border:1px solid #b4cbcd;border-radius:8px;color:inherit}td,th{padding:9px;text-align:left;border-bottom:1px solid #e0eaec;white-space:nowrap}th{background:#eef6f5;font-size:13px}table{width:100%;border-collapse:collapse}progress{width:100%;accent-color:#08785b}#where{overflow-wrap:anywhere}
+</style>
+<header>◈ OpsPilot <a href="/">Disruption planner →</a></header>
+<main><h1>Seller outage replay</h1>
+<p id=message>Loading local historical results…</p>
+<div id=report hidden>
+<form><label>Purchase month<select id=period></select></label><label>Seller by prior three-month item volume<select id=seller></select></label></form>
+<p id=where></p><div id=cards></div>
+<section><h2>What if this seller had been unavailable?</h2><div id=insight></div><progress id=coverage></progress>
+<p>Matching requires an identical product ID at a different seller during the preceding three months. Availability, capacity, delivery routes and replacement costs are unknown. The matched value is an upper bound on sales with a potential alternative.</p></section>
+<section><h2>Product demand backtest</h2><p id=score></p><small>Mean absolute error in items per product. Lower is better. Each product sold by this seller in the prior three months or target month counts once, including new products and zero sales.</small>
+<p id=overall></p><table><thead><tr><th>Product ID prefix</th><th>Category</th><th>Last month</th><th>3-month mean</th><th>Actual items</th><th>Other sellers</th></tr></thead><tbody id=rows></tbody></table></section>
+<small>Olist · Delivered orders grouped by purchase month. Amounts in Brazilian reais. Dates refer to calendar days. Locations use approximate postal prefix centroids. This historical report is independent of the simulated US planner and Gemini.</small></div></main>
+<script>
+const el=id=>document.getElementById(id),money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+let data
+function score(group){
+ const n=group.reduce((a,r)=>a+r.products.length,0)
+ const mae=k=>(group.reduce((a,r)=>a+r[k],0)/n).toFixed(3)
+ return 'Previous month MAE '+mae('last_error')+' · Three-month mean MAE '+mae('mean_error')+' · '+n+' seller-product observations'
+}
+function show(){
+ const r=data[el('period').value][el('seller').value]
+ el('where').textContent=r.location[0]+', '+r.location[1]+' · Approx. coordinates '+r.location[2]+' · Seller '+r.seller
+ const cards=[['Item value exposed',money(r.value)],['Recorded freight',money(r.freight)],['Delivered items',r.items],['Late orders',r.late+' of '+r.orders]]
+ el('cards').replaceChildren(...cards.map(([k,v])=>{let a=document.createElement('article'),b=document.createElement('b');b.textContent=v;a.append(k,b);return a}))
+ el('insight').textContent=r.matched+' of '+r.items+' items ('+money(r.matched_value)+') had an alternative seller in recent history. '+money(r.value-r.matched_value)+' had no observed alternative.'
+ el('coverage').max=r.items||1;el('coverage').value=r.matched
+ el('score').textContent='Selected seller · '+score([r])
+ el('overall').textContent='All four months · '+score(Object.values(data).flat())
+ el('rows').replaceChildren()
+ for(const [id,...values] of r.products){
+ const row=el('rows').insertRow()
+ for(const v of [id.slice(0,12),...values])row.insertCell().textContent=v
+ row.cells[0].title=id
+ }
+}
+function choose(){
+ el('seller').replaceChildren(...data[el('period').value].map((r,i)=>new Option((i+1)+'. '+r.location[0]+' · '+r.seller.slice(0,8),i)))
+ show()
+}
+el('seller').onchange=show;el('period').onchange=choose
+fetch('/historical-data').then(async r=>{
+ if(!r.ok){el('message').textContent='This view needs the local Olist files. Start the project with bash launch.sh after extracting them into ~/Downloads/olist.';return}
+ data=await r.json()
+ for(const m of Object.keys(data))el('period').add(new Option(m,m))
+ el('message').textContent='Inspect the 25 highest-volume sellers selected before each evaluation month, April–July 2018.'
+ choose();el('report').hidden=false
+}).catch(()=>el('message').textContent='Unable to load historical results. Check the local server.')
+</script></html>

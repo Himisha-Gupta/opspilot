@@ -1,0 +1,11 @@
+*.db*
+.venv/
+.env*
+__pycache__/
+.DS_Store
+olist*/
+private/
+
+demand.json
+*.tmp
+historical.json

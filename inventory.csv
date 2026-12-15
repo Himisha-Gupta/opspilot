@@ -1,0 +1,16 @@
+sku,site,supplier,stock,daily,price
+Headphones,Boston,Atlas,50,21,129
+Headphones,Miami,Atlas,75,17,129
+Headphones,Denver,Orion,145,12,129
+Headphones,Dallas,Orion,105,15,129
+Headphones,Seattle,Orion,95,10,129
+Keyboard,Boston,Atlas,45,12,85
+Keyboard,Miami,Atlas,39,13,85
+Keyboard,Denver,Orion,100,13,85
+Keyboard,Dallas,Orion,109,10,85
+Keyboard,Seattle,Orion,82,9,85
+Camera,Boston,Orion,76,12,220
+Camera,Miami,Orion,62,10,220
+Camera,Denver,Atlas,32,9,220
+Camera,Dallas,Atlas,44,11,220
+Camera,Seattle,Orion,83,8,220

@@ -1,0 +1,147 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>OpsPilot · Disruption planner</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui;color:#193541;background:#f2f5f7}header{background:#102f3b;color:white;padding:16px 4%;display:flex;align-items:center;justify-content:space-between}strong{font-size:22px}em{color:#65dfbe;font-style:normal}main{max-width:1550px;margin:auto;padding:24px 4%}h1{font-size:32px;letter-spacing:-1px;margin:0 0 16px}h2{font-size:17px;margin:0 0 9px}small,label,p,th{color:#546d79}small{font-size:13px}section,article,aside{border:1px solid #dce5ea;border-radius:14px;padding:18px;background:white;overflow:auto;min-width:0}section{margin-bottom:16px}form,footer,.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}input,select,button{font:inherit;border:1px solid #cddade;border-radius:8px;padding:10px;background:white;color:inherit;min-width:0}label{display:grid;flex:1;min-width:110px;gap:4px;font-size:13px}button{cursor:pointer;color:white;background:#086959;border:0;font-weight:600}button:disabled{opacity:.45}#stats,.split,.layout{display:grid;gap:16px;grid-template-columns:repeat(4,1fr);margin-bottom:16px}.split{grid-template-columns:1.25fr 1fr;margin:0}.layout{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.layout>div{min-width:0}article b{display:block;font-size:clamp(20px,2vw,30px)}article:last-child{background:#d3f6e8;color:#006450}article:first-child b{color:#ba492e}#status{margin-bottom:12px;color:#096857;font-weight:600}aside{position:sticky;top:14px;max-height:94vh}aside button,aside input{width:100%}#answer{white-space:pre-wrap;overflow-wrap:anywhere;background:#eff6f6;padding:14px;border-radius:10px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:9px;border-bottom:1px solid #e8eef0}th{font-size:12px;background:#f6f9fb}footer{margin-top:14px}summary{cursor:pointer;font-weight:600}svg{width:100%;display:block}svg text{font-size:14px;fill:#193541;font-weight:600}#bars i{display:block;height:11px;border-radius:4px;background:#138570;margin:5px 0 14px}#bars b{float:right}#months{display:flex;height:165px;align-items:end;gap:1%;margin:14px 0 26px}#months button{flex:1;padding:0;position:relative;background:#8acfc1;border-radius:5px 5px 0 0}#months span{position:absolute;top:100%;left:50%;transform:translateX(-50%);color:#425f6a;font-size:11px}#months button:hover,#months button.active{background:#076653}#route{min-height:42px}#route,#month{font-weight:600;color:#076653}#heat td{text-align:center;border:3px solid white;border-radius:8px}#heat td:first-child{text-align:left}#pin{background:#244956}#compare{margin-top:10px}hr{border:0;border-top:1px solid #e1e9ec;margin:20px 0}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}aside{position:static;grid-row:1}.split{grid-template-columns:1fr}aside input{flex:1;min-width:150px}aside button{width:auto}#stats{grid-template-columns:1fr 1fr}main{padding:16px 3%}section,article,aside{padding:12px}}
+</style>
+<header><strong><em>◈</em> OpsPilot</strong><span>Inventory &nbsp; / &nbsp; Simulation</span></header>
+<main><a href="/history" style="color:#076953;font-weight:650">Olist · Historical seller analysis →</a><h1>Disruption planner</h1>
+<section><form id=controls><label>Supplier<select id=supplier><option>Atlas</option><option>Orion</option></select></label><label>Outage days<input id=days type=number min=2 max=30 value=10 required></label><label>Extra demand (%)<input id=surge type=number min=0 max=100 value=0 required></label><button>Run simulation</button></form></section>
+<div id=status role=status></div><div id=stats></div>
+<div class=layout><div>
+<div class=split><section><h2>Warehouse routes</h2><small>Select a city to inspect transfers · schematic</small><div id=map></div><div id=route></div></section>
+<section><h2>Sales exposure</h2><div id=bars></div><small>Net benefit is recovered sales less freight. All values are simulated USD.</small></section></div>
+<section><h2>Shortage heatmap</h2><small>Missing units before → after transfers · green means covered, orange means remaining shortage</small><div id=heat></div></section>
+<section><h2>Recommended transfers</h2><div id=moves></div><footer><input type=password id=key aria-label="Manager approval key" placeholder="Manager approval key"><button id=approve disabled>Approve transfers</button><small id=note></small></footer></section>
+<section><h2>Compare scenarios</h2><button id=pin disabled>Save current scenario</button> <button id=clear>Clear</button><p>Save a forecast, change the inputs and save again. Comparisons reset on approval or refresh.</p><div id=compare></div></section>
+<section><h2>Olist · 2017 purchasing history</h2><small>Items from delivered orders by purchase month · select a bar for details</small><div id=months></div><div id=month></div><p id=source>Run launch.sh with your Olist files to load historical data.</p><div class=split><div id=cats></div><div id=products></div></div></section>
+<section><details><summary>Inventory coverage</summary><div id=items></div></details></section><section><details><summary>Approval history · latest 10</summary><div id=history></div></details></section></div>
+<aside><h2>Planning copilot</h2><small>Enter supplier, outage days and demand increase. Missing values keep the current settings.</small><p id=answer aria-live=polite></p><form id=chat><input id=question maxlength=300 required aria-label="Scenario" placeholder="Atlas 8 days 15%"><button>Ask copilot</button></form><p><button type="button" id="pair">Compare Atlas & Orion</button></p>
+<small>Local mode uses calculated summaries. With Gemini enabled, questions and simulation data go to Google. Use demo data only.</small>
+<div id="facts"></div><hr><h2>Planning assumptions</h2><p>Five simulated warehouses. Other suppliers keep two days of stock. Transfers arrive immediately.</p><p id=base>Extra demand applies on top of the database’s daily rates.</p></aside></div></main>
+<script>
+const $=id=>document.getElementById(id),money=n=>'$'+n.toLocaleString('en-US')
+let current,seq=0
+function table(id,heads,rows){
+ const t=document.createElement('table')
+ for(const row of [heads,...rows]){
+ const tr=t.insertRow()
+ for(const v of row){let c=document.createElement(row===heads?'th':'td');c.textContent=v;tr.append(c)}
+ }
+ $(id).replaceChildren(t)
+}
+function render(p){
+ current=p
+ dashboard(p)
+ $('facts').replaceChildren()
+ for(const c of p.comparison||[]){
+ const line=document.createElement('p')
+ line.textContent=c.scenario.supplier+' · '+c.scenario.days+'d +'+c.scenario.surge+'% • '+money(c.after)+' residual • '+money(c.net)+' net'
+ $('facts').append(line)
+ }
+ for(const [k,v] of Object.entries(p.scenario))$(k).value=v
+ $('stats').innerHTML=['Sales at risk','Residual risk','Freight cost','Net benefit'].map((s,i)=>'<article><small>'+s+'</small><b>'+money([p.before,p.after,p.freight,p.net][i])+'</b></article>').join('')
+ table('moves',['Product','From','To','Units','Freight'],p.moves.map(m=>[m.sku,m.src,m.dst,m.qty,money(m.cost)]))
+ table('items',['Product','Warehouse','Supplier','On hand','Needed','Gap','After plan'],p.items.map(r=>[r.sku,r.site,r.supplier,r.stock,r.need,r.gap,r.remaining]))
+ table('history',['UTC','Supplier','Days','Demand','Transfers','Net benefit'],p.history.map(h=>{let s=JSON.parse(h.scenario);return [h.created,s.supplier,s.days,s.surge+'%',JSON.parse(h.moves).length,money(h.net)]}))
+ $('approve').disabled=!p.enabled||!p.moves.length
+ $('note').textContent=!p.enabled?'Read-only demo':!p.moves.length?'No feasible transfers left':'Updates demo stock immediately'
+ $('answer').textContent=p.mode?p.mode+' • '+p.answer:'Try “Atlas outage for 12 days with 10% extra demand”.'
+}
+async function run(action){
+ $("pin").disabled=true;let n=++seq,s={supplier:$('supplier').value,days:+$('days').value,surge:+$('surge').value}
+ let headers={'Content-Type':'application/json'},url='/'+action
+ if(action==='approve'){
+ if(!confirm('Apply these transfers to shared demo inventory?'))return
+ headers['X-Approval-Key']=$('key').value;$('key').value='';url+='?token='+current.token
+ }
+ $('approve').disabled=true;$('status').textContent='Calculating…'
+ try{
+ let res=await fetch(url,{method:'POST',headers,body:JSON.stringify(action==='ask'?{question:$('question').value,scenario:s,saved}:s)})
+ let p=await res.json();if(n!==seq)return
+ if(!res.ok)throw Error(typeof p.detail==='string'?p.detail:'Check scenario inputs')
+ if(action==="approve")resetPins();render(p);$('status').textContent=(action==='approve'?'Transfers recorded. Updated forecast • ':'Forecast • ')+p.scenario.supplier+' / '+p.scenario.days+' days / +'+p.scenario.surge+'%'
+ }catch(e){if(n===seq)$('status').textContent=e.message+' • Run simulation to refresh.'}
+}
+$('controls').oninput=()=>{seq++;$("pin").disabled=true;$('approve').disabled=true;$('status').textContent='Inputs changed. Run simulation to refresh previous results.'}
+$('controls').onsubmit=e=>{e.preventDefault();run('simulate')}
+$('chat').onsubmit=e=>{e.preventDefault();run('ask')}
+$('approve').onclick=()=>run('approve')
+let saved=[],pins=[]
+function resetPins(){saved=[];pins=[];$('compare').replaceChildren()}
+$('clear').onclick=resetPins
+$('pin').onclick=()=>{
+ const p=current,s=p.scenario
+ if(saved.length>=6){alert("Clear comparisons first (six maximum).");return}
+ saved.push({...s})
+ pins.push([s.supplier,s.days,s.surge+'%',...['before','after','freight','net'].map(k=>money(p[k]))])
+ table('compare',['Supplier','Days','Extra','At risk','Residual','Freight','Benefit'],pins)
+}
+const coords={Seattle:[58,36],Denver:[180,106],Dallas:[251,188],Miami:[399,222],Boston:[450,61]}
+function dashboard(p){
+ $('pin').disabled=false
+ $('bars').innerHTML=['At risk','After transfers','Recovered sales','Freight'].map((label,i)=>{
+ const n=[p.before,p.after,p.before-p.after,p.freight][i]
+ return label+'<b>'+money(n)+'</b><i style="background:'+['#d66a49','#ecab51','#158a78','#546c81'][i]+';width:'+100*n/Math.max(1,p.before)+'%"></i>'
+ }).join('')
+ const sites=Object.keys(coords),colors=[]
+ const rows=sites.map(site=>{
+ const row=[site]
+ for(const sku of ['Camera','Headphones','Keyboard']){
+ const r=p.items.find(x=>x.site===site&&x.sku===sku)
+ row.push(r.gap+' → '+r.remaining)
+ colors.push(r.remaining?('rgba(236,125,53,'+(.15+.52*r.remaining/r.need)+')'):'#dcf5eb')
+ }
+ return row
+ })
+ table('heat',['Warehouse','Camera','Headphones','Keyboard'],rows)
+ $('heat').querySelectorAll('td:not(:first-child)').forEach((c,i)=>c.style.background=colors[i])
+ const edges={}
+ for(const m of p.moves){const k=m.src+'/'+m.dst;edges[k]=(edges[k]||0)+m.qty}
+ function draw(site){
+ let svg='<svg viewBox="0 0 510 268"><defs><marker id="arrow" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L6 3L0 6Z" fill="#075c51"/></marker></defs><rect width="510" height="268" rx="12" fill="#f4f8fa"/>'
+ for(const [key,n] of Object.entries(edges)){
+ const [a,b]=key.split('/'),[x,y]=coords[a],[u,v]=coords[b],d=Math.hypot(u-x,v-y)
+ svg+='<line x1="'+x+'" y1="'+y+'" x2="'+(u-12*(u-x)/d)+'" y2="'+(v-12*(v-y)/d)+'" stroke="#138978" opacity="'+(!site||[a,b].includes(site)?1:.15)+'" stroke-width="'+Math.min(6,1+Math.sqrt(n)/3)+'" marker-end="url(#arrow)"><title>'+a+' → '+b+' · '+n+' units</title></line>'
+ }
+ for(const [name,[x,y]] of Object.entries(coords)){
+ svg+='<g role="button" tabindex="0" style="cursor:pointer" data-city="'+name+'"><circle cx="'+x+'" cy="'+y+'" r="9" stroke="white" stroke-width="3" fill="'+(site===name?'#db6939':'#123e52')+'"/><text text-anchor="middle" x="'+x+'" y="'+(y+24)+'">'+name+'</text></g>'
+ }
+ $('map').innerHTML=svg+'</svg>'
+ $('map').querySelectorAll('g').forEach(g=>{
+ g.onclick=()=>draw(site===g.dataset.city?null:g.dataset.city)
+ g.onkeydown=e=>{if(e.key==='Enter')g.onclick()}
+ })
+ const related=p.moves.filter(m=>m.src===site||m.dst===site)
+ $('route').textContent=site?site+' · '+(related.map(m=>m.qty+' '+m.sku+' '+(site===m.src?'to '+m.dst:'from '+m.src)).join(' • ')||'No transfers'):p.moves.length+' transfers · '+p.moves.reduce((n,m)=>n+m.qty,0)+' units'
+ }
+ draw(null)
+}
+async function loadHistory(){
+ const d=await (await fetch('/demand')).json()
+ if(!d.monthly){$('months').style.display='none';return}
+ const names='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
+ const avg=d.monthly.reduce((a,b)=>a+b)/12
+ d.monthly.forEach((v,i)=>{
+ const b=document.createElement('button')
+ b.style.height=100*v/Math.max(...d.monthly)+'%'
+ b.innerHTML='<span>'+names[i]+'</span>'
+ b.title=names[i]+' · '+v.toLocaleString()+' items'
+ b.onclick=()=>{
+ $('months').querySelectorAll('button').forEach(x=>x.className='')
+ b.className='active'
+ $('month').textContent=b.title+' · '+(v/avg).toFixed(2)+'× monthly average'
+ }
+ $('months').append(b)
+ if(i===10)b.onclick()
+ })
+ $('source').textContent='November 2017 · '+d.products.toLocaleString()+' distinct products. The tables show November leaders. The simulation uses one overall demand multiplier across fictional products.'
+ table('cats',['Category','Items'],d.categories)
+ table('products',['Product ID prefix','Items'],d.top)
+}
+$('pair').onclick=()=>{
+ $('question').value='Compare Atlas and Orion at current settings. Which leaves more risk and why?'
+ run('ask')
+}
+loadHistory().catch(()=>{$('source').textContent='Historical data unavailable. Check the Olist files.'})
+run('simulate')
+</script></html>
